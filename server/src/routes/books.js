@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ObjectId } from 'mongodb';
 import { getDB } from '../db.js';
 
 const router = Router();
@@ -150,6 +151,160 @@ router.post('/', async (req, res, next) => {
     const result = await collection.insertOne(newBook);
 
     res.status(201).json({ ...newBook, _id: result.insertedId });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/books — list books with filtering, sorting, and pagination
+router.get('/', async (req, res, next) => {
+  try {
+    // Note: in Express 5, req.query is read-only, so we read values into new variables.
+    const { genre, inStock, minPrice, maxPrice, search, sortBy, order } = req.query;
+
+    // Build the MongoDB filter object step by step
+    const filter = {};
+
+    if (typeof genre === 'string' && genre.trim() !== '') {
+      filter.genre = genre.trim();
+    }
+
+    if (inStock !== undefined) {
+      if (inStock === 'true') {
+        filter.inStock = true;
+      } else if (inStock === 'false') {
+        filter.inStock = false;
+      } else {
+        return res.status(400).json({ error: 'inStock must be "true" or "false".' });
+      }
+    }
+
+    // $gte (greater than or equal) and $lte (less than or equal) filter numeric ranges
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      filter.price = {};
+
+      if (minPrice !== undefined) {
+        const min = Number(minPrice);
+        if (Number.isNaN(min) || min < 0) {
+          return res.status(400).json({ error: 'minPrice must be a non-negative number.' });
+        }
+        filter.price.$gte = min;
+      }
+
+      if (maxPrice !== undefined) {
+        const max = Number(maxPrice);
+        if (Number.isNaN(max) || max < 0) {
+          return res.status(400).json({ error: 'maxPrice must be a non-negative number.' });
+        }
+        filter.price.$lte = max;
+      }
+    }
+
+    // $regex performs a pattern match on a string field; $options: 'i' makes it case-insensitive.
+    // We escape special regex characters so inputs like "C++" don't break the pattern.
+    if (typeof search === 'string' && search.trim() !== '') {
+      const escapedSearch = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.title = { $regex: escapedSearch, $options: 'i' };
+    }
+
+    // Only allow sorting by these safe, expected fields
+    const allowedSortFields = ['price', 'rating', 'createdAt'];
+    const sortField = sortBy ?? 'createdAt';
+    if (!allowedSortFields.includes(sortField)) {
+      return res.status(400).json({
+        error: `Invalid sortBy field. Allowed values: ${allowedSortFields.join(', ')}.`,
+      });
+    }
+
+    let sortDirection = -1; // default: descending (newest / highest first)
+    if (order !== undefined) {
+      if (order === 'asc') {
+        sortDirection = 1;
+      } else if (order === 'desc') {
+        sortDirection = -1;
+      } else {
+        return res.status(400).json({ error: 'order must be "asc" or "desc".' });
+      }
+    }
+    const sort = { [sortField]: sortDirection };
+
+    // Pagination: page defaults to 1; limit defaults to 10 and is capped at 50
+    let page = 1;
+    if (req.query.page !== undefined) {
+      page = Number.parseInt(req.query.page, 10);
+      if (Number.isNaN(page) || page < 1) {
+        return res.status(400).json({ error: 'page must be a positive integer.' });
+      }
+    }
+
+    let limit = 10;
+    if (req.query.limit !== undefined) {
+      limit = Number.parseInt(req.query.limit, 10);
+      if (Number.isNaN(limit) || limit < 1) {
+        return res.status(400).json({ error: 'limit must be a positive integer.' });
+      }
+      if (limit > 50) {
+        limit = 50;
+      }
+    }
+
+    // skip tells MongoDB how many matching documents to jump over before returning results.
+    // For example, page 2 with limit 10 skips (2 - 1) * 10 = 10 documents and returns items 11-20.
+    const skip = (page - 1) * limit;
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Counts how many documents match the filter (ignores skip and limit).
+    // Returns a Promise that resolves to a number.
+    const total = await collection.countDocuments(filter);
+
+    // find() does NOT fetch documents immediately—it returns a Cursor (a pointer to the
+    // query results) so we can chain .sort(), .skip(), and .limit() before executing.
+    // Calling .toArray() actually runs the query on MongoDB and returns a Promise
+    // resolving to an array of matching book documents.
+    const data = await collection
+      .find(filter)
+      .sort(sort)
+      .skip(skip)
+      .limit(limit)
+      .toArray();
+
+    const totalPages = Math.ceil(total / limit);
+
+    res.status(200).json({
+      data,
+      meta: { total, page, limit, totalPages },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// GET /api/books/:id — fetch a single book by its _id
+router.get('/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    // In MongoDB, _id is stored as a special ObjectId binary type, NOT a plain string.
+    // A URL parameter like req.params.id is always a string, so we must validate it with
+    // ObjectId.isValid() and convert it using new ObjectId(id) for the query to match.
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid book ID.' });
+    }
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Finds the first document matching { _id: new ObjectId(id) }.
+    // Returns a Promise that resolves to the book document object, or null if not found.
+    const book = await collection.findOne({ _id: new ObjectId(id) });
+
+    if (!book) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
+
+    res.status(200).json(book);
   } catch (error) {
     next(error);
   }
