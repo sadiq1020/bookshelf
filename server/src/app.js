@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import booksRouter from './routes/books.js';
 
 const app = express();
 
@@ -13,6 +14,9 @@ app.use(express.json());
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
 });
+
+// Book routes
+app.use('/api/books', booksRouter);
 
 // 404 handler for unmatched routes (Express 5 style, no "*" wildcard)
 app.use((req, res) => {
