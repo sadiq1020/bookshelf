@@ -10,6 +10,7 @@ import {
   getBookById,
   incrementViews,
   removeTag,
+  updateBook,
 } from "@/lib/booksApi";
 import { coverColorFor, formatDate, formatPrice } from "@/lib/format";
 import Button from "@/components/ui/Button";
@@ -64,6 +65,7 @@ export default function BookDetailPage() {
 
   const [newTag, setNewTag] = useState("");
   const [tagBusy, setTagBusy] = useState(false);
+  const [stockBusy, setStockBusy] = useState(false);
 
   // React Strict Mode runs effects twice in development. Guard with a ref so
   // opening this page once only triggers a single PATCH /views ($inc) request.
@@ -148,6 +150,29 @@ export default function BookDetailPage() {
       toast.error(err.message || "Could not remove tag.");
     } finally {
       setTagBusy(false);
+    }
+  }
+
+  async function handleToggleStock() {
+    if (!book || stockBusy) return;
+    const previousInStock = book.inStock;
+    const nextInStock = !previousInStock;
+
+    // Optimistic UI update: flip the status immediately before the network call
+    setBook((prev) => ({ ...prev, inStock: nextInStock }));
+    setStockBusy(true);
+
+    try {
+      // UPDATE: calls PATCH /api/books/:id (MongoDB updateOne with $set)
+      const updated = await updateBook(id, { inStock: nextInStock });
+      setBook(updated);
+      toast.success(nextInStock ? "Marked as in stock." : "Marked as out of stock.");
+    } catch (err) {
+      // Roll back to previous state if the request fails
+      setBook((prev) => ({ ...prev, inStock: previousInStock }));
+      toast.error(err.message || "Could not update stock status.");
+    } finally {
+      setStockBusy(false);
     }
   }
 
@@ -345,6 +370,13 @@ export default function BookDetailPage() {
             >
               Edit
             </Link>
+            <Button
+              variant="ghost"
+              disabled={stockBusy}
+              onClick={handleToggleStock}
+            >
+              {book.inStock ? "Mark out of stock" : "Mark in stock"}
+            </Button>
             <Button variant="danger" disabled title="Delete will be wired in Step 6">
               Delete
             </Button>

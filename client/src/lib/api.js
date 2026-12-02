@@ -4,6 +4,7 @@ export async function apiFetch(path, options = {}) {
   const { body, headers, ...rest } = options;
 
   const config = {
+    cache: "no-store",
     ...rest,
     headers: {
       Accept: "application/json",
