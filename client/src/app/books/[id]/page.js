@@ -189,7 +189,7 @@ export default function BookDetailPage() {
       // DELETE: sends DELETE /api/books/:id.
       // Server runs deleteOne({ _id }) and checks deletedCount (404 if deletedCount === 0).
       await deleteBook(id);
-      toast.success("Book deleted.");
+      toast.success("Book deleted");
       router.push("/");
     } catch (err) {
       if (err.status === 404) {
@@ -371,6 +371,7 @@ export default function BookDetailPage() {
               <div className="flex-1">
                 <Input
                   id="new-tag"
+                  aria-label="New tag"
                   placeholder="Add a tag..."
                   value={newTag}
                   onChange={(e) => setNewTag(e.target.value)}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowDownUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { ArrowDownUp, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { deleteBooks, getBooks } from "@/lib/booksApi";
 import { toast } from "sonner";
 import BookCover from "@/components/BookCover";
@@ -73,6 +73,7 @@ export default function ShelfView() {
   const [clearDialogOpen, setClearDialogOpen] = useState(false);
   const [clearCount, setClearCount] = useState(0);
   const [clearing, setClearing] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Helper to update URL query parameters; resets to page 1 unless page is explicitly passed
   const updateParams = useCallback(
@@ -238,28 +239,65 @@ export default function ShelfView() {
         </div>
       </div>
 
-      {/* Slim Filter & Sort Toolbar */}
-      <div className="grid grid-cols-1 gap-3 border-b border-line pb-6 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
-        {/* Search */}
-        <div className="lg:col-span-3">
-          <label
-            htmlFor="shelf-search"
-            className="mb-1.5 block font-mono text-[10px] uppercase tracking-widest text-muted"
-          >
-            Search Title
-          </label>
-          <div className="relative">
-            <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-faint" />
-            <input
-              id="shelf-search"
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="e.g. Clean Code"
-              className="w-full rounded-[3px] border border-line bg-surface py-2 pr-3 pl-8 text-sm text-text placeholder:text-faint transition-colors focus:border-brass"
-            />
+      {/* Slim Filter & Sort Toolbar (collapsible filters on mobile) */}
+      <div className="space-y-3 border-b border-line pb-6">
+        <div className="flex items-end gap-2 lg:hidden">
+          <div className="flex-1">
+            <label
+              htmlFor="shelf-search-mobile"
+              className="mb-1.5 block font-mono text-[10px] uppercase tracking-widest text-muted"
+            >
+              Search Title
+            </label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-faint" />
+              <input
+                id="shelf-search-mobile"
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="e.g. Clean Code"
+                className="w-full rounded-[3px] border border-line bg-surface py-2 pr-3 pl-8 text-sm text-text placeholder:text-faint transition-colors focus:border-brass"
+              />
+            </div>
           </div>
+          <Button
+            variant="ghost"
+            aria-expanded={filtersOpen}
+            aria-controls="shelf-filters-panel"
+            onClick={() => setFiltersOpen((o) => !o)}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Filters
+          </Button>
         </div>
+
+        <div
+          id="shelf-filters-panel"
+          className={`${
+            filtersOpen ? "grid" : "hidden"
+          } grid-cols-1 gap-3 sm:grid-cols-2 lg:grid lg:grid-cols-12 lg:items-end`}
+        >
+          {/* Search (desktop) */}
+          <div className="hidden lg:col-span-3 lg:block">
+            <label
+              htmlFor="shelf-search"
+              className="mb-1.5 block font-mono text-[10px] uppercase tracking-widest text-muted"
+            >
+              Search Title
+            </label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-faint" />
+              <input
+                id="shelf-search"
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="e.g. Clean Code"
+                className="w-full rounded-[3px] border border-line bg-surface py-2 pr-3 pl-8 text-sm text-text placeholder:text-faint transition-colors focus:border-brass"
+              />
+            </div>
+          </div>
 
         {/* Genre */}
         <div className="lg:col-span-2">
@@ -343,6 +381,7 @@ export default function ShelfView() {
             />
             In stock only
           </label>
+        </div>
         </div>
       </div>
 
