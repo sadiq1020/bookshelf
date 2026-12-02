@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   addTag,
+  deleteBook,
   getBookById,
   incrementViews,
   removeTag,
@@ -17,6 +18,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Tag from "@/components/ui/Tag";
 import Skeleton from "@/components/ui/Skeleton";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import EmptyState from "@/components/ui/EmptyState";
 
 function CatalogRow({ label, value, valueClassName = "text-text" }) {
@@ -57,6 +59,7 @@ function DetailSkeleton() {
 
 export default function BookDetailPage() {
   const { id } = useParams();
+  const router = useRouter();
 
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -66,6 +69,8 @@ export default function BookDetailPage() {
   const [newTag, setNewTag] = useState("");
   const [tagBusy, setTagBusy] = useState(false);
   const [stockBusy, setStockBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   // React Strict Mode runs effects twice in development. Guard with a ref so
   // opening this page once only triggers a single PATCH /views ($inc) request.
@@ -173,6 +178,27 @@ export default function BookDetailPage() {
       toast.error(err.message || "Could not update stock status.");
     } finally {
       setStockBusy(false);
+    }
+  }
+
+  async function handleDeleteBook() {
+    if (!book || deleteBusy) return;
+    setDeleteBusy(true);
+
+    try {
+      // DELETE: sends DELETE /api/books/:id.
+      // Server runs deleteOne({ _id }) and checks deletedCount (404 if deletedCount === 0).
+      await deleteBook(id);
+      toast.success("Book deleted.");
+      router.push("/");
+    } catch (err) {
+      if (err.status === 404) {
+        toast.info("This book was already deleted.");
+        router.push("/");
+        return;
+      }
+      toast.error(err.message || "Could not delete book.");
+      setDeleteBusy(false);
     }
   }
 
@@ -377,12 +403,22 @@ export default function BookDetailPage() {
             >
               {book.inStock ? "Mark out of stock" : "Mark in stock"}
             </Button>
-            <Button variant="danger" disabled title="Delete will be wired in Step 6">
+            <Button variant="danger" onClick={() => setDeleteOpen(true)}>
               Delete
             </Button>
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={handleDeleteBook}
+        busy={deleteBusy}
+        title="Delete this book?"
+        description={`This will permanently remove "${book.title}" from the shelf.`}
+        confirmLabel="Delete book"
+      />
     </div>
   );
 }

@@ -3,9 +3,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowDownUp, ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { getBooks } from "@/lib/booksApi";
+import { deleteBooks, getBooks } from "@/lib/booksApi";
+import { toast } from "sonner";
 import BookCover from "@/components/BookCover";
 import Button from "@/components/ui/Button";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import Skeleton from "@/components/ui/Skeleton";
@@ -67,6 +69,11 @@ export default function ShelfView() {
   const [error, setError] = useState("");
   const [retryCount, setRetryCount] = useState(0);
 
+  const [outOfStockTotal, setOutOfStockTotal] = useState(0);
+  const [clearDialogOpen, setClearDialogOpen] = useState(false);
+  const [clearCount, setClearCount] = useState(0);
+  const [clearing, setClearing] = useState(false);
+
   // Helper to update URL query parameters; resets to page 1 unless page is explicitly passed
   const updateParams = useCallback(
     (changes) => {
@@ -113,21 +120,27 @@ export default function ShelfView() {
 
     async function loadShelf() {
       try {
-        const result = await getBooks({
-          search: urlSearch,
-          genre,
-          inStock: inStockOnly ? "true" : undefined,
-          minPrice,
-          maxPrice,
-          sortBy,
-          order,
-          page,
-          limit: 10,
-        });
+        const [result, outOfStockRes] = await Promise.all([
+          getBooks({
+            search: urlSearch,
+            genre,
+            inStock: inStockOnly ? "true" : undefined,
+            minPrice,
+            maxPrice,
+            sortBy,
+            order,
+            page,
+            limit: 10,
+          }),
+          getBooks({ inStock: "false", limit: 1 }).catch(() => null),
+        ]);
 
         if (!active) return;
         setBooks(result.data || []);
         setMeta(result.meta || { total: 0, page: 1, limit: 10, totalPages: 0 });
+        if (outOfStockRes?.meta) {
+          setOutOfStockTotal(outOfStockRes.meta.total);
+        }
         setError("");
       } catch (err) {
         if (!active) return;
@@ -151,6 +164,45 @@ export default function ShelfView() {
     setRetryCount((c) => c + 1);
   }
 
+  async function handleOpenClearDialog() {
+    try {
+      // Fetch exact count of out-of-stock books before asking for confirmation
+      const res = await getBooks({ inStock: "false", limit: 1 });
+      const count = res?.meta?.total ?? 0;
+      setOutOfStockTotal(count);
+      if (count === 0) {
+        toast.info("There are no out-of-stock books to clear.");
+        return;
+      }
+      setClearCount(count);
+      setClearDialogOpen(true);
+    } catch (err) {
+      toast.error(err.message || "Could not check out-of-stock books.");
+    }
+  }
+
+  async function handleConfirmClearOutOfStock() {
+    setClearing(true);
+    try {
+      // DELETE (bulk): sends DELETE /api/books?inStock=false.
+      // The server requires at least one filter for deleteMany() so an empty filter
+      // deleteMany({}) can never accidentally wipe the entire collection.
+      const res = await deleteBooks({ inStock: false });
+      toast.success(
+        `Deleted ${res.deletedCount} out-of-stock ${
+          res.deletedCount === 1 ? "book" : "books"
+        }.`
+      );
+      setClearDialogOpen(false);
+      setLoading(true);
+      setRetryCount((c) => c + 1);
+    } catch (err) {
+      toast.error(err.message || "Could not clear out-of-stock books.");
+    } finally {
+      setClearing(false);
+    }
+  }
+
   const hasActiveFilters =
     Boolean(urlSearch) ||
     Boolean(genre) ||
@@ -170,9 +222,20 @@ export default function ShelfView() {
         <h1 className="font-serif text-4xl tracking-tight text-text sm:text-5xl">
           The <span className="italic text-brass">Shelf</span>
         </h1>
-        <p className="font-mono text-xs uppercase tracking-widest text-muted">
-          {meta.total} {meta.total === 1 ? "BOOK" : "BOOKS"}
-        </p>
+        <div className="flex items-center gap-4">
+          {outOfStockTotal > 0 && (
+            <Button
+              variant="ghost"
+              className="px-3 py-1.5 text-[11px]"
+              onClick={handleOpenClearDialog}
+            >
+              Clear out-of-stock books
+            </Button>
+          )}
+          <p className="font-mono text-xs uppercase tracking-widest text-muted">
+            {meta.total} {meta.total === 1 ? "BOOK" : "BOOKS"}
+          </p>
+        </div>
       </div>
 
       {/* Slim Filter & Sort Toolbar */}
@@ -353,6 +416,18 @@ export default function ShelfView() {
           </Button>
         </div>
       )}
+
+      <ConfirmDialog
+        open={clearDialogOpen}
+        onClose={() => setClearDialogOpen(false)}
+        onConfirm={handleConfirmClearOutOfStock}
+        busy={clearing}
+        title="Clear out-of-stock books?"
+        description={`This will permanently delete ${clearCount} ${
+          clearCount === 1 ? "book" : "books"
+        }.`}
+        confirmLabel="Delete all"
+      />
     </div>
   );
 }
