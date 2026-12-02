@@ -42,6 +42,7 @@ function buildBookDocument(body) {
   return book;
 }
 
+// create a new book in MongoDB
 export async function insertBook(body) {
   const newBook = buildBookDocument(body);
   const collection = getBooksCollection();
@@ -53,6 +54,7 @@ export async function insertBook(body) {
   return { ...newBook, _id: result.insertedId };
 }
 
+// create multiple books in MongoDB at once
 export async function insertManyBooks(bodies) {
   const booksToInsert = bodies.map(buildBookDocument);
   const collection = getBooksCollection();
@@ -65,6 +67,7 @@ export async function insertManyBooks(bodies) {
   return result.insertedCount;
 }
 
+// get a list of books with filtering, sorting, and pagination
 export async function findBooks(options) {
   const { genre, inStock, minPrice, maxPrice, search, sortBy, order, page, limit } = options;
 
@@ -128,6 +131,7 @@ export async function findBooks(options) {
   };
 }
 
+// get a single book by id
 export async function findBookById(id) {
   const collection = getBooksCollection();
 
@@ -136,6 +140,7 @@ export async function findBookById(id) {
   return collection.findOne({ _id: toObjectId(id) });
 }
 
+// partially update a book by id
 export async function updateBookById(id, updates) {
   const collection = getBooksCollection();
   const fieldsToSet = { ...updates, updatedAt: new Date() };
@@ -162,6 +167,7 @@ export async function updateBookById(id, updates) {
   return collection.findOne({ _id: toObjectId(id) });
 }
 
+// fully replace a book by id (keeping original _id and createdAt)
 export async function replaceBookById(id, body) {
   const collection = getBooksCollection();
 
@@ -189,6 +195,7 @@ export async function replaceBookById(id, body) {
   return collection.findOne({ _id: toObjectId(id) });
 }
 
+// increase a book's view count by 1
 export async function incrementViewsById(id) {
   const collection = getBooksCollection();
 
@@ -208,6 +215,7 @@ export async function incrementViewsById(id) {
   return collection.findOne({ _id: toObjectId(id) });
 }
 
+// add a tag to a book (without duplicates)
 export async function addTagById(id, tag) {
   const collection = getBooksCollection();
 
@@ -230,6 +238,7 @@ export async function addTagById(id, tag) {
   return collection.findOne({ _id: toObjectId(id) });
 }
 
+// remove a tag from a book
 export async function removeTagById(id, tag) {
   const collection = getBooksCollection();
 
@@ -249,6 +258,7 @@ export async function removeTagById(id, tag) {
   return collection.findOne({ _id: toObjectId(id) });
 }
 
+// delete a single book by id
 export async function deleteBookById(id) {
   const collection = getBooksCollection();
 
@@ -259,6 +269,7 @@ export async function deleteBookById(id) {
   return result.deletedCount;
 }
 
+// delete multiple books matching a filter
 export async function deleteBooksByFilter(filter) {
   // Second safety layer: refuse to run with an empty filter.
   // Danger of deleteMany({}): An empty filter object {} matches EVERY document in the

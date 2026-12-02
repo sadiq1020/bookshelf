@@ -1,10 +1,12 @@
 import { ObjectId } from 'mongodb';
 
+// check if a URL id is a valid MongoDB ObjectId
 export function isValidId(id) {
   return ObjectId.isValid(id);
 }
 
 // Per-field validation helpers shared by validateBook (POST/PUT) and validateBookUpdate (PATCH)
+// check that a string field (like title or author) is non-empty
 function checkNonEmptyString(value, fieldName, isRequired) {
   if (typeof value !== 'string' || value.trim() === '') {
     return isRequired
@@ -14,6 +16,7 @@ function checkNonEmptyString(value, fieldName, isRequired) {
   return null;
 }
 
+// check that genre is a string
 function checkGenre(value) {
   if (typeof value !== 'string') {
     return 'genre must be a string.';
@@ -21,6 +24,7 @@ function checkGenre(value) {
   return null;
 }
 
+// check that a number field (like price or views) is 0 or more
 function checkNonNegativeNumber(value, fieldName) {
   if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
     return `${fieldName} must be a number of 0 or more.`;
@@ -28,6 +32,7 @@ function checkNonNegativeNumber(value, fieldName) {
   return null;
 }
 
+// check that rating is between 0 and 5
 function checkRating(value) {
   if (typeof value !== 'number' || Number.isNaN(value) || value < 0 || value > 5) {
     return 'rating must be a number between 0 and 5.';
@@ -35,6 +40,7 @@ function checkRating(value) {
   return null;
 }
 
+// check that tags is an array of strings
 function checkTags(value) {
   if (!Array.isArray(value) || value.some((tag) => typeof tag !== 'string')) {
     return 'tags must be an array of strings.';
@@ -42,6 +48,7 @@ function checkTags(value) {
   return null;
 }
 
+// check that inStock is true or false
 function checkInStock(value) {
   if (typeof value !== 'boolean') {
     return 'inStock must be a boolean.';
@@ -50,6 +57,7 @@ function checkInStock(value) {
 }
 
 // Full book validation (used by POST /api/books, POST /api/books/bulk, and PUT /api/books/:id)
+// validate a full book object (used when creating or replacing a book)
 export function validateBook(body) {
   const errors = [];
 
@@ -98,6 +106,7 @@ export function validateBook(body) {
 }
 
 // Partial book validation (used by PATCH /api/books/:id) — only validates fields that were sent
+// validate only the fields sent in a partial update (PATCH)
 export function validateBookUpdate(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { errors: ['Request body must be a JSON object.'], updates: {} };
@@ -158,6 +167,7 @@ export function validateBookUpdate(body) {
 }
 
 // Validates and converts GET /api/books query parameters into plain options
+// validate and convert query params for listing/filtering/sorting/paginating books
 export function parseBookQuery(query) {
   const { genre, inStock, minPrice, maxPrice, search, sortBy, order } = query;
 
@@ -241,6 +251,7 @@ export function parseBookQuery(query) {
 }
 
 // Validates DELETE /api/books query parameters and requires at least one filter
+// validate query params for bulk deleting books (requires at least one filter)
 export function parseDeleteQuery(query) {
   const { genre, inStock } = query;
   const filter = {};

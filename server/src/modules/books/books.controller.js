@@ -19,6 +19,7 @@ import {
   deleteBooksByFilter,
 } from './books.service.js';
 
+// create a new book
 export async function createBook(req, res, next) {
   try {
     // In Express 5, req.body is undefined when no body is sent
@@ -38,6 +39,7 @@ export async function createBook(req, res, next) {
   }
 }
 
+// create multiple books at once
 export async function createManyBooks(req, res, next) {
   try {
     // In Express 5, req.body is undefined when no body is sent
@@ -64,6 +66,7 @@ export async function createManyBooks(req, res, next) {
   }
 }
 
+// get a list of books (with filter, sort, and pagination)
 export async function getBooks(req, res, next) {
   try {
     // Note: in Express 5, req.query is read-only, so parseBookQuery reads values into new variables.
@@ -79,6 +82,7 @@ export async function getBooks(req, res, next) {
   }
 }
 
+// get a single book by id
 export async function getBookById(req, res, next) {
   try {
     const { id } = req.params;
@@ -98,6 +102,7 @@ export async function getBookById(req, res, next) {
   }
 }
 
+// partially update a book by id
 export async function patchBook(req, res, next) {
   try {
     const { id } = req.params;
@@ -129,6 +134,7 @@ export async function patchBook(req, res, next) {
   }
 }
 
+// fully replace a book by id
 export async function replaceBook(req, res, next) {
   try {
     const { id } = req.params;
@@ -157,6 +163,7 @@ export async function replaceBook(req, res, next) {
   }
 }
 
+// increase a book's view count by 1
 export async function incrementBookViews(req, res, next) {
   try {
     const { id } = req.params;
@@ -176,6 +183,7 @@ export async function incrementBookViews(req, res, next) {
   }
 }
 
+// add a tag to a book
 export async function addBookTag(req, res, next) {
   try {
     const { id } = req.params;
@@ -199,6 +207,7 @@ export async function addBookTag(req, res, next) {
   }
 }
 
+// remove a tag from a book
 export async function removeBookTag(req, res, next) {
   try {
     const { id, tag } = req.params;
@@ -218,6 +227,7 @@ export async function removeBookTag(req, res, next) {
   }
 }
 
+// delete a single book by id
 export async function deleteBook(req, res, next) {
   try {
     const { id } = req.params;
@@ -237,6 +247,7 @@ export async function deleteBook(req, res, next) {
   }
 }
 
+// delete multiple books matching a filter
 export async function deleteManyBooks(req, res, next) {
   try {
     const parsed = parseDeleteQuery(req.query);
