@@ -598,4 +598,72 @@ router.delete('/:id/tags/:tag', async (req, res, next) => {
   }
 });
 
+// DELETE /api/books/:id — delete a single book by _id
+router.delete('/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid book ID.' });
+    }
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Deletes the first document matching { _id: new ObjectId(id) }.
+    // Returns { acknowledged, deletedCount } where deletedCount is 1 if deleted or 0 if not found.
+    const result = await collection.deleteOne({ _id: new ObjectId(id) });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
+
+    res.status(200).json({ message: 'Book deleted successfully.' });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /api/books?inStock=false&genre=... — delete multiple books matching a required filter
+router.delete('/', async (req, res, next) => {
+  try {
+    const { genre, inStock } = req.query;
+    const filter = {};
+
+    if (typeof genre === 'string' && genre.trim() !== '') {
+      filter.genre = genre.trim();
+    }
+
+    if (inStock !== undefined) {
+      if (inStock === 'true') {
+        filter.inStock = true;
+      } else if (inStock === 'false') {
+        filter.inStock = false;
+      } else {
+        return res.status(400).json({ error: 'inStock must be "true" or "false".' });
+      }
+    }
+
+    // Safety check: require at least one filter before calling deleteMany.
+    // Danger of deleteMany({}): An empty filter object {} matches EVERY document in the
+    // collection and permanently wipes all data in a single command with no undo.
+    if (Object.keys(filter).length === 0) {
+      return res.status(400).json({
+        error: 'At least one filter (genre or inStock) is required to delete books.',
+      });
+    }
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Deletes all documents that match the filter.
+    // Returns { acknowledged, deletedCount } where deletedCount is the number of removed documents.
+    const result = await collection.deleteMany(filter);
+
+    res.status(200).json({ deletedCount: result.deletedCount });
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;
