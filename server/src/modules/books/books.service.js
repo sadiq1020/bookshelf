@@ -13,6 +13,26 @@ function toObjectId(id) {
   return new ObjectId(id);
 }
 
+// What an index is:
+// An index is a small, sorted lookup structure (like the index at the back of a textbook)
+// that lets MongoDB jump straight to matching documents instead of scanning the whole collection.
+// createIndex() is safe to call on every startup: if the index already exists, MongoDB skips it.
+export async function createBookIndexes() {
+  const collection = getBooksCollection();
+
+  // Creates a unique compound index on (title, author).
+  // Why unique indexes matter: It enforces uniqueness at the database level so two books
+  // with the same title AND author can never be saved (MongoDB rejects duplicates with code 11000).
+  // Returns a Promise that resolves to the created index name string (e.g. "title_1_author_1").
+  await collection.createIndex({ title: 1, author: 1 }, { unique: true });
+
+  // Creates a normal compound index on (genre, price).
+  // What this compound index speeds up: Queries that filter by genre and/or filter or sort
+  // by price (for example: GET /api/books?genre=Programming&minPrice=20&sortBy=price).
+  // Returns a Promise that resolves to the created index name string (e.g. "genre_1_price_1").
+  await collection.createIndex({ genre: 1, price: 1 });
+}
+
 // Helper to build a clean book document with defaults and server-generated timestamps.
 // Why we add timestamps ourselves: Unlike Mongoose (which has { timestamps: true }),
 // the native MongoDB driver sends plain JS objects straight to the database without

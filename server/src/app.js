@@ -23,10 +23,21 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });
 });
 
-// Error-handling middleware
+// Global error-handling middleware (never leaks stack traces)
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+
+  // MongoDB duplicate key error (e.g. unique index on title + author violated)
+  if (err.code === 11000) {
+    return res.status(409).json({
+      message: 'A book with this title and author already exists.',
+    });
+  }
+
+  const status = err.status || 500;
+  const message = status === 500 ? 'Internal server error' : err.message;
+
+  res.status(status).json({ message });
 });
 
 export default app;

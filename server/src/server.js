@@ -1,5 +1,6 @@
 import app from './app.js';
 import { connectDB, closeDB } from './db.js';
+import { createBookIndexes } from './modules/books/books.service.js';
 
 const port = process.env.PORT || 5000;
 
@@ -9,6 +10,9 @@ async function startServer() {
   try {
     // Connect to MongoDB first so no requests arrive before the database is ready.
     await connectDB();
+
+    // Ensure required indexes exist before accepting requests.
+    await createBookIndexes();
 
     server = app.listen(port, () => {
       console.log(`Server is running on http://localhost:${port}`);
