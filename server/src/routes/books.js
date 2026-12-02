@@ -310,4 +310,292 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+// PATCH /api/books/:id — partial update of specific fields using $set
+router.patch('/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid book ID.' });
+    }
+
+    // In Express 5, req.body is undefined when no body is sent
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ error: 'Request body must be a JSON object.' });
+    }
+
+    const errors = [];
+    const updates = {};
+
+    // Validate only the fields that were actually sent
+    if (req.body.title !== undefined) {
+      if (typeof req.body.title !== 'string' || req.body.title.trim() === '') {
+        errors.push('title must be a non-empty string.');
+      } else {
+        updates.title = req.body.title.trim();
+      }
+    }
+
+    if (req.body.author !== undefined) {
+      if (typeof req.body.author !== 'string' || req.body.author.trim() === '') {
+        errors.push('author must be a non-empty string.');
+      } else {
+        updates.author = req.body.author.trim();
+      }
+    }
+
+    if (req.body.genre !== undefined) {
+      if (typeof req.body.genre !== 'string') {
+        errors.push('genre must be a string.');
+      } else {
+        updates.genre = req.body.genre.trim();
+      }
+    }
+
+    if (req.body.price !== undefined) {
+      if (
+        typeof req.body.price !== 'number' ||
+        Number.isNaN(req.body.price) ||
+        req.body.price < 0
+      ) {
+        errors.push('price must be a number of 0 or more.');
+      } else {
+        updates.price = req.body.price;
+      }
+    }
+
+    if (req.body.rating !== undefined) {
+      if (
+        typeof req.body.rating !== 'number' ||
+        Number.isNaN(req.body.rating) ||
+        req.body.rating < 0 ||
+        req.body.rating > 5
+      ) {
+        errors.push('rating must be a number between 0 and 5.');
+      } else {
+        updates.rating = req.body.rating;
+      }
+    }
+
+    if (req.body.tags !== undefined) {
+      if (!Array.isArray(req.body.tags) || req.body.tags.some((tag) => typeof tag !== 'string')) {
+        errors.push('tags must be an array of strings.');
+      } else {
+        updates.tags = req.body.tags;
+      }
+    }
+
+    if (req.body.inStock !== undefined) {
+      if (typeof req.body.inStock !== 'boolean') {
+        errors.push('inStock must be a boolean.');
+      } else {
+        updates.inStock = req.body.inStock;
+      }
+    }
+
+    if (req.body.views !== undefined) {
+      if (
+        typeof req.body.views !== 'number' ||
+        Number.isNaN(req.body.views) ||
+        req.body.views < 0
+      ) {
+        errors.push('views must be a number of 0 or more.');
+      } else {
+        updates.views = req.body.views;
+      }
+    }
+
+    if (errors.length > 0) {
+      return res.status(400).json({ errors });
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: 'At least one valid field to update is required.' });
+    }
+
+    updates.updatedAt = new Date();
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Why updateOne needs an operator like $set:
+    // Passing a plain object like updateOne(filter, { title: 'New' }) throws an error in MongoDB
+    // because updateOne expects update operators ($set, $inc, $push, etc.) to know HOW to modify
+    // the document. $set updates only the listed fields and leaves all other fields untouched.
+    //
+    // Returns { acknowledged, matchedCount, modifiedCount, upsertedCount, upsertedId }.
+    // matchedCount = how many documents matched the filter (0 means book not found).
+    // modifiedCount = how many documents actually changed (can be 0 if new values equal old values).
+    const result = await collection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: updates }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
+
+    // Fetches the updated book document so we can return the latest state to the client.
+    // Returns a Promise that resolves to the updated document object, or null.
+    const updatedBook = await collection.findOne({ _id: new ObjectId(id) });
+    res.status(200).json(updatedBook);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PUT /api/books/:id — full replacement of a book document using replaceOne
+router.put('/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid book ID.' });
+    }
+
+    if (req.body === undefined) {
+      return res.status(400).json({ error: 'Request body is required.' });
+    }
+
+    const errors = validateBook(req.body);
+    if (errors.length > 0) {
+      return res.status(400).json({ errors });
+    }
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Fetches the existing book so we can preserve its original _id and createdAt.
+    // Returns a Promise that resolves to the book document, or null if not found.
+    const existingBook = await collection.findOne({ _id: new ObjectId(id) });
+    if (!existingBook) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
+
+    const replacement = buildBookDocument(req.body);
+    replacement.createdAt = existingBook.createdAt;
+    replacement.updatedAt = new Date();
+
+    // How replaceOne differs from $set:
+    // replaceOne overwrites the ENTIRE document (keeping only _id), so any optional fields
+    // omitted from the PUT body (like genre or price) are removed from the document.
+    // In contrast, updateOne with $set only changes the specified fields and keeps the rest.
+    //
+    // Returns { acknowledged, matchedCount, modifiedCount, upsertedCount, upsertedId }.
+    await collection.replaceOne({ _id: new ObjectId(id) }, replacement);
+
+    // Fetches the replaced book document to return the saved state.
+    // Returns a Promise that resolves to the document object, or null.
+    const updatedBook = await collection.findOne({ _id: new ObjectId(id) });
+    res.status(200).json(updatedBook);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// PATCH /api/books/:id/views — increment views by 1 using $inc
+router.patch('/:id/views', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid book ID.' });
+    }
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Atomically increments "views" by 1 using $inc and updates updatedAt with $set.
+    // Returns { acknowledged, matchedCount, modifiedCount, upsertedCount, upsertedId }.
+    const result = await collection.updateOne(
+      { _id: new ObjectId(id) },
+      { $inc: { views: 1 }, $set: { updatedAt: new Date() } }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
+
+    // Fetches the updated book document after incrementing views.
+    // Returns a Promise that resolves to the document object, or null.
+    const updatedBook = await collection.findOne({ _id: new ObjectId(id) });
+    res.status(200).json(updatedBook);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/books/:id/tags — add a tag without duplicates using $addToSet
+router.post('/:id/tags', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid book ID.' });
+    }
+
+    if (!req.body || typeof req.body.tag !== 'string' || req.body.tag.trim() === '') {
+      return res.status(400).json({ error: 'tag is required and must be a non-empty string.' });
+    }
+
+    const tag = req.body.tag.trim();
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Difference between $push and $addToSet:
+    // $push always appends the value to the array, even if it is already there (allowing duplicates).
+    // $addToSet only adds the value if it does NOT already exist in the array (like a Set).
+    //
+    // Returns { acknowledged, matchedCount, modifiedCount, upsertedCount, upsertedId }.
+    const result = await collection.updateOne(
+      { _id: new ObjectId(id) },
+      { $addToSet: { tags: tag }, $set: { updatedAt: new Date() } }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
+
+    // Fetches the updated book document to return the current tags array.
+    // Returns a Promise that resolves to the document object, or null.
+    const updatedBook = await collection.findOne({ _id: new ObjectId(id) });
+    res.status(200).json(updatedBook);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// DELETE /api/books/:id/tags/:tag — remove a tag from the tags array using $pull
+router.delete('/:id/tags/:tag', async (req, res, next) => {
+  try {
+    const { id, tag } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid book ID.' });
+    }
+
+    // Selects the "books" collection from the connected database (no network call yet).
+    const collection = getDB().collection('books');
+
+    // Removes all instances of "tag" from the tags array using $pull, and updates updatedAt.
+    // Returns { acknowledged, matchedCount, modifiedCount, upsertedCount, upsertedId }.
+    const result = await collection.updateOne(
+      { _id: new ObjectId(id) },
+      { $pull: { tags: tag }, $set: { updatedAt: new Date() } }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: 'Book not found.' });
+    }
+
+    // Fetches the updated book document to return the current tags array.
+    // Returns a Promise that resolves to the document object, or null.
+    const updatedBook = await collection.findOne({ _id: new ObjectId(id) });
+    res.status(200).json(updatedBook);
+  } catch (error) {
+    next(error);
+  }
+});
+
 export default router;
