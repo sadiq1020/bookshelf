@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import booksRouter from './routes/books.js';
+import booksRouter from './modules/books/books.routes.js';
 
 const app = express();
 
