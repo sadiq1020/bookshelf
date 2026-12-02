@@ -33,7 +33,7 @@ export default function BookCover({ book, index = 0, interactive = true }) {
         />
 
         {/* 1px inset brass-dim hairline frame */}
-        <div className="relative flex h-full flex-col justify-between p-4 pl-5">
+        <div className="relative flex h-full flex-col justify-between p-5 pl-6">
           <div
             className={`pointer-events-none absolute inset-2.5 left-3.5 rounded-[2px] border border-brass-dim/55 ${
               interactive ? "transition-colors duration-200 group-hover:border-brass" : ""
@@ -41,19 +41,19 @@ export default function BookCover({ book, index = 0, interactive = true }) {
           />
 
           {/* Top: genre label + title */}
-          <div className="relative z-10 space-y-1.5 p-1">
+          <div className="relative z-10 space-y-2 p-1.5">
             {book.genre && (
-              <p className="truncate font-mono text-[9px] uppercase tracking-widest text-text/70">
+              <p className="truncate font-mono text-[9px] uppercase tracking-widest text-text/75">
                 {book.genre}
               </p>
             )}
-            <h2 className="line-clamp-4 font-serif text-lg leading-snug text-text">
+            <h2 className="line-clamp-4 font-serif text-base leading-snug text-text sm:text-lg">
               {book.title}
             </h2>
           </div>
 
           {/* Bottom: author */}
-          <p className="relative z-10 truncate p-1 font-mono text-[10px] uppercase tracking-wider text-text/75">
+          <p className="relative z-10 truncate p-1.5 font-mono text-[10px] uppercase tracking-wider text-text/75">
             {book.author}
           </p>
         </div>

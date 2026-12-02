@@ -289,11 +289,11 @@ export default function BookDetailPage() {
                 "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
             }}
           />
-          <div className="relative flex h-full flex-col justify-between p-5 pl-6">
+          <div className="relative flex h-full flex-col justify-between p-6 pl-7">
             <div className="pointer-events-none absolute inset-3 left-4 rounded-[2px] border border-brass-dim/60" />
-            <div className="relative z-10 space-y-2 p-1">
+            <div className="relative z-10 space-y-2 p-1.5">
               {book.genre && (
-                <p className="font-mono text-[10px] uppercase tracking-widest text-text/70">
+                <p className="font-mono text-[10px] uppercase tracking-widest text-text/75">
                   {book.genre}
                 </p>
               )}
@@ -301,7 +301,7 @@ export default function BookDetailPage() {
                 {book.title}
               </h2>
             </div>
-            <p className="relative z-10 p-1 font-mono text-[11px] uppercase tracking-wider text-text/75">
+            <p className="relative z-10 p-1.5 font-mono text-[11px] uppercase tracking-wider text-text/75">
               {book.author}
             </p>
           </div>
