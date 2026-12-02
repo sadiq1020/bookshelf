@@ -12,13 +12,17 @@ export function getBooks(params = {}) {
   }
 
   const query = searchParams.toString();
-  return apiFetch(`/api/books${query ? `?${query}` : ""}`);
+  return apiFetch(`/api/books${query ? `?${query}` : ""}`, {
+    mongoMethod: "find + countDocuments",
+  });
 }
 
 // GET /api/books/:id — READ (single book)
 // Server runs MongoDB: findOne({ _id: ObjectId(id) })
 export function getBookById(id) {
-  return apiFetch(`/api/books/${encodeURIComponent(id)}`);
+  return apiFetch(`/api/books/${encodeURIComponent(id)}`, {
+    mongoMethod: "findOne",
+  });
 }
 
 // POST /api/books — CREATE (single book)
@@ -27,6 +31,7 @@ export function createBook(data) {
   return apiFetch("/api/books", {
     method: "POST",
     body: data,
+    mongoMethod: "insertOne",
   });
 }
 
@@ -36,6 +41,7 @@ export function createManyBooks(list) {
   return apiFetch("/api/books/bulk", {
     method: "POST",
     body: list,
+    mongoMethod: "insertMany",
   });
 }
 
@@ -45,6 +51,7 @@ export function updateBook(id, changes) {
   return apiFetch(`/api/books/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: changes,
+    mongoMethod: "updateOne ($set)",
   });
 }
 
@@ -54,6 +61,7 @@ export function replaceBook(id, data) {
   return apiFetch(`/api/books/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: data,
+    mongoMethod: "replaceOne",
   });
 }
 
@@ -62,6 +70,7 @@ export function replaceBook(id, data) {
 export function incrementViews(id) {
   return apiFetch(`/api/books/${encodeURIComponent(id)}/views`, {
     method: "PATCH",
+    mongoMethod: "updateOne ($inc)",
   });
 }
 
@@ -71,6 +80,7 @@ export function addTag(id, tag) {
   return apiFetch(`/api/books/${encodeURIComponent(id)}/tags`, {
     method: "POST",
     body: { tag },
+    mongoMethod: "updateOne ($addToSet)",
   });
 }
 
@@ -81,6 +91,7 @@ export function removeTag(id, tag) {
     `/api/books/${encodeURIComponent(id)}/tags/${encodeURIComponent(tag)}`,
     {
       method: "DELETE",
+      mongoMethod: "updateOne ($pull)",
     }
   );
 }
@@ -90,6 +101,7 @@ export function removeTag(id, tag) {
 export function deleteBook(id) {
   return apiFetch(`/api/books/${encodeURIComponent(id)}`, {
     method: "DELETE",
+    mongoMethod: "deleteOne",
   });
 }
 
@@ -107,5 +119,6 @@ export function deleteBooks(filters = {}) {
   const query = searchParams.toString();
   return apiFetch(`/api/books${query ? `?${query}` : ""}`, {
     method: "DELETE",
+    mongoMethod: "deleteMany",
   });
 }

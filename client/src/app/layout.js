@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Newsreader, Hanken_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import { Toaster } from "sonner";
+import ApiInspector from "@/components/ApiInspector";
 import "./globals.css";
 
 const newsreader = Newsreader({
@@ -56,12 +57,8 @@ export default function RootLayout({ children }) {
           {children}
         </main>
 
-        {/* Quiet footer */}
-        <footer className="relative z-10 border-t border-line">
-          <div className="mx-auto max-w-5xl px-6 py-5 font-mono text-[11px] uppercase tracking-widest text-faint">
-            Built for learning MongoDB
-          </div>
-        </footer>
+        {/* Quiet footer + API Inspector */}
+        <ApiInspector />
 
         <Toaster
           position="bottom-right"
