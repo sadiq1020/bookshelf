@@ -1,0 +1,133 @@
+@baseUrl = http://localhost:5000
+
+### 1. Health Check
+GET {{baseUrl}}/health
+
+### 2. Create a Single Book (201)
+# @name createBook
+POST {{baseUrl}}/api/books
+Content-Type: application/json
+
+{
+  "title": "Refactoring",
+  "author": "Martin Fowler",
+  "genre": "Programming",
+  "price": 38.5,
+  "rating": 4.7,
+  "tags": ["software", "design"],
+  "inStock": true
+}
+
+### Capture the created book's _id from the request above
+@bookId = {{createBook.response.body._id}}
+
+### 3. Create Multiple Books in Bulk (201)
+POST {{baseUrl}}/api/books/bulk
+Content-Type: application/json
+
+[
+  {
+    "title": "Structure and Interpretation of Computer Programs",
+    "author": "Harold Abelson",
+    "genre": "Computer Science",
+    "price": 49.0,
+    "rating": 4.9,
+    "tags": ["cs", "classic"],
+    "inStock": false
+  },
+  {
+    "title": "Code Complete",
+    "author": "Steve McConnell",
+    "genre": "Programming",
+    "price": 41.0,
+    "rating": 4.6,
+    "tags": ["software"],
+    "inStock": false
+  }
+]
+
+### 4. List Books (Filter, Search, Sort, Pagination)
+GET {{baseUrl}}/api/books?genre=Programming&inStock=true&minPrice=20&maxPrice=50&sortBy=price&order=asc&page=1&limit=5
+
+### 5. Search Books by Title
+GET {{baseUrl}}/api/books?search=clean
+
+### 6. Get Single Book by ID (200)
+GET {{baseUrl}}/api/books/{{bookId}}
+
+### 7. Partial Update with PATCH (200)
+PATCH {{baseUrl}}/api/books/{{bookId}}
+Content-Type: application/json
+
+{
+  "price": 34.99,
+  "inStock": false
+}
+
+### 8. Full Replacement with PUT (200)
+PUT {{baseUrl}}/api/books/{{bookId}}
+Content-Type: application/json
+
+{
+  "title": "Refactoring (2nd Edition)",
+  "author": "Martin Fowler",
+  "genre": "Programming",
+  "price": 44.0,
+  "rating": 4.9,
+  "tags": ["software", "refactoring"],
+  "inStock": true
+}
+
+### 9. Increment Book Views (200)
+PATCH {{baseUrl}}/api/books/{{bookId}}/views
+
+### 10. Add a Tag (200)
+POST {{baseUrl}}/api/books/{{bookId}}/tags
+Content-Type: application/json
+
+{
+  "tag": "must-read"
+}
+
+### 11. Remove a Tag (200)
+DELETE {{baseUrl}}/api/books/{{bookId}}/tags/must-read
+
+### 12. Delete Single Book (200)
+DELETE {{baseUrl}}/api/books/{{bookId}}
+
+### 13. Delete Multiple Books by Filter (200)
+DELETE {{baseUrl}}/api/books?inStock=false
+
+### ------------------------------------------------------------
+### Error Cases
+### ------------------------------------------------------------
+
+### Error: Invalid ID format (400)
+GET {{baseUrl}}/api/books/not-a-valid-id
+
+### Error: Book Not Found (404)
+GET {{baseUrl}}/api/books/000000000000000000000000
+
+### Error: Missing Required Fields (400)
+POST {{baseUrl}}/api/books
+Content-Type: application/json
+
+{
+  "genre": "Programming",
+  "price": -10
+}
+
+### Error: Missing Body (400)
+POST {{baseUrl}}/api/books
+
+### Error: Duplicate Book (409 Conflict — run twice or against a seeded book)
+POST {{baseUrl}}/api/books
+Content-Type: application/json
+
+{
+  "title": "Clean Code",
+  "author": "Robert C. Martin"
+}
+
+### Error: deleteMany With No Filter (400)
+DELETE {{baseUrl}}/api/books
